@@ -30,3 +30,34 @@ X = df.drop(columns='charges')
 y = df['charges']
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=SEED)
 print("\nX_train:", X_train.shape, "X_test:", X_test.shape)
+
+# 2. One ColumnTransformer: numeric and categorical columns each get their own small Pipeline
+NUMERIC = ['age', 'bmi', 'children']
+CATEGORICAL = ['sex', 'smoker', 'region']
+
+numeric_pipe = Pipeline([
+    ('impute', SimpleImputer(strategy='median')),
+    ('scale', StandardScaler()),
+])
+categorical_pipe = Pipeline([
+    ('impute', SimpleImputer(strategy='most_frequent')),
+    ('onehot', OneHotEncoder(handle_unknown='ignore')),
+])
+preprocess = ColumnTransformer([
+    ('num', numeric_pipe, NUMERIC),
+    ('cat', categorical_pipe, CATEGORICAL),
+])
+
+# 3. Three models, each one object that starts from the raw X (cross-validation clones them, so nothing is fitted here)
+models = {
+    'Baseline (mean)': DummyRegressor(strategy='mean'),
+    'Linear regression': Pipeline([
+        ('preprocess', preprocess),
+        ('model', LinearRegression()),
+    ]),
+    'Poly(2) + Ridge(1.0)': Pipeline([
+        ('preprocess', preprocess),
+        ('poly', PolynomialFeatures(degree=2, include_bias=False)),
+        ('model', Ridge(alpha=1.0, random_state=SEED)),
+    ]),
+}
