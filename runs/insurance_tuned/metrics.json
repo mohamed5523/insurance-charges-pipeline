@@ -1,0 +1,10 @@
+{
+  "test_rmse": 4546.3854473815245,
+  "best_cv_rmse": 4883.496864858349,
+  "best_params": {
+    "model__alpha": 10.0,
+    "poly__degree": 2
+  },
+  "seed": 42,
+  "sklearn_version": "1.9.1"
+}

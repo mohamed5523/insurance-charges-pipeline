@@ -122,3 +122,39 @@ print("Chosen from CV:", chosen)
 test_pred = final_model.predict(X_test)
 test_rmse = np.sqrt(mean_squared_error(y_test, test_pred))
 print(f"Test RMSE: ${test_rmse:,.2f}")  # used once
+
+# 8. Out-of-fold errors on the training data, split by smoker
+oof_pred = cross_val_predict(final_model, X_train, y_train, cv=cv)
+errors = X_train.copy()
+errors['actual'] = y_train
+errors['predicted'] = oof_pred
+errors['residual'] = errors['actual'] - errors['predicted']
+errors['abs_error'] = errors['residual'].abs()
+
+print("\n=== 8. Out-of-fold errors by smoker ===")
+print(errors[['smoker', 'actual', 'predicted', 'residual', 'abs_error']].head().round(2))
+segment = errors.groupby('smoker').agg(n=('residual', 'size'), mae=('abs_error', 'mean'), bias=('residual', 'mean'),
+                                       avg_charges=('actual', 'mean'))
+print(segment.round(2))
+print(f"All training rows: n={len(errors)}  mae={errors['abs_error'].mean():,.2f}  bias={errors['residual'].mean():,.2f}")
+
+# 9. Save the tuned pipeline and its metrics, then reload it and compare predictions
+run_dir = Path('runs/insurance_tuned')
+run_dir.mkdir(parents=True, exist_ok=True)
+joblib.dump(final_model, run_dir / 'model.joblib')
+
+metrics = {
+    'test_rmse': float(test_rmse),
+    'best_cv_rmse': float(best_cv_rmse),
+    'best_params': grid.best_params_,
+    'seed': SEED,
+    'sklearn_version': sklearn.__version__,
+}
+with open(run_dir / 'metrics.json', 'w') as f:
+    json.dump(metrics, f, indent=2)
+
+reloaded = joblib.load(run_dir / 'model.joblib')
+print("\n=== 9. Saved run ===")
+print("Saved:", run_dir / 'model.joblib', "and", run_dir / 'metrics.json')
+print("Identical predictions:", np.array_equal(reloaded.predict(X_test), test_pred))
+print(f"Headline: best CV RMSE {best_cv_rmse:,.2f} | test RMSE {test_rmse:,.2f} | best params {grid.best_params_}")
