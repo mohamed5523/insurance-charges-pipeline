@@ -61,3 +61,43 @@ models = {
         ('model', Ridge(alpha=1.0, random_state=SEED)),
     ]),
 }
+
+# 4. The same KFold object for every model, training data only, RMSE turned back into positive dollars
+cv = KFold(n_splits=5, shuffle=True, random_state=SEED)
+
+rows = []
+for name, model in models.items():
+    scores = cross_validate(model, X_train, y_train, cv=cv,
+                            scoring='neg_root_mean_squared_error', return_train_score=True)
+    train_rmse = -scores['train_score']
+    val_rmse = -scores['test_score']
+    rows.append({'model': name, 'train_rmse': train_rmse.mean(),
+                 'val_rmse': val_rmse.mean(), 'val_std': val_rmse.std()})
+
+# 5. Tune the whole Pipeline of model (c) with the same cv and scoring
+param_grid = {
+    'poly__degree': [1, 2, 3],
+    'model__alpha': [0.1, 1.0, 10.0, 100.0, 1000.0],
+}
+n_fits = len(param_grid['poly__degree']) * len(param_grid['model__alpha']) * cv.get_n_splits() + 1
+grid = GridSearchCV(models['Poly(2) + Ridge(1.0)'], param_grid, cv=cv,
+                    scoring='neg_root_mean_squared_error', n_jobs=-1, return_train_score=True)
+grid.fit(X_train, y_train)
+
+best = grid.best_index_
+best_cv_rmse = -grid.best_score_
+rows.append({'model': 'Tuned poly + Ridge', 'train_rmse': -grid.cv_results_['mean_train_score'][best],
+             'val_rmse': best_cv_rmse, 'val_std': grid.cv_results_['std_test_score'][best]})
+results = pd.DataFrame(rows).set_index('model')
+
+print("\n=== 4-5. Cross-validation on the training data (5 folds, RMSE in $) ===")
+for name, r in results.iterrows():
+    print(f"{name:22s} train {r['train_rmse']:10,.2f}   validation {r['val_rmse']:10,.2f} +/- {r['val_std']:8,.2f}")
+
+alphas = param_grid['model__alpha']
+best_alpha = grid.best_params_['model__alpha']
+print("\nGrid:", param_grid)
+print(f"Fits: {n_fits} ({n_fits - 1} + 1 refit)")
+print("Best params:", grid.best_params_)
+print(f"Best CV RMSE: ${best_cv_rmse:,.2f}")
+print("Best alpha on the edge of the grid:", best_alpha in (min(alphas), max(alphas)))
