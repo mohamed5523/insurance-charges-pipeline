@@ -101,3 +101,24 @@ print(f"Fits: {n_fits} ({n_fits - 1} + 1 refit)")
 print("Best params:", grid.best_params_)
 print(f"Best CV RMSE: ${best_cv_rmse:,.2f}")
 print("Best alpha on the edge of the grid:", best_alpha in (min(alphas), max(alphas)))
+
+# 6. Look inside the tuned pipeline: 11 features after preprocessing, and the scaler only saw X_train
+final_model = grid.best_estimator_
+fitted_preprocess = final_model.named_steps['preprocess']
+feature_names = fitted_preprocess.get_feature_names_out()
+print("\n=== 6. Fitted preprocessor and leakage check ===")
+print("Features after preprocessing:", len(feature_names))
+print(list(feature_names))
+
+scaler = fitted_preprocess.named_transformers_['num'].named_steps['scale']
+print(f"age mean learned by the scaler: {scaler.mean_[0]:.4f}")
+print(f"age mean in X_train:            {X_train['age'].mean():.4f}")
+print(f"age mean in the full data:      {X['age'].mean():.4f}")
+
+# 7. The final model is picked from the CV results only, then the test set is opened once
+chosen = results['val_rmse'].idxmin()
+print("\n=== 7. Test set ===")
+print("Chosen from CV:", chosen)
+test_pred = final_model.predict(X_test)
+test_rmse = np.sqrt(mean_squared_error(y_test, test_pred))
+print(f"Test RMSE: ${test_rmse:,.2f}")  # used once
